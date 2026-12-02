@@ -300,6 +300,24 @@ Set up materials once, then give blocks a material and how much of the block spa
 }
 ```
 
+### Floating (`data/<namespace>/sampphysics/floating/*.json`)
+The data pack version of `addFloatingMaterial` and `setFloatsAs`:
+
+```json
+{
+  "blocks": {
+    "mymod:balloon": 0.33
+  },
+  "fades_with_height": true,
+  "air": {
+    "moving": { "along_pull": 0.5, "across_pull": 0.5 }
+  }
+}
+```
+- `blocks` maps each block ID to its float share (`0` to `1`).
+- `fades_with_height` makes lift taper off higher up.
+- `air` controls drag while moving (`along_pull` and `across_pull`).
+
 ### Hit reactions (`data/<namespace>/sampphysics/hit_reactions/*.json`)
 ```json
 {
