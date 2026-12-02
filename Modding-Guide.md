@@ -8,7 +8,33 @@ Anything outside `dev.samp.sampphysics.api` is internal and can change between u
 
 ## 1. Setup
 
-Add SampPhysics to the dependencies in your `fabric.mod.json`:
+Add SampPhysics to your `build.gradle` using CurseMaven:
+
+```groovy
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                url "https://cursemaven.com"
+            }
+        }
+        filter {
+            includeGroup "curse.maven"
+        }
+    }
+}
+
+dependencies {
+    // 26.3
+    implementation "curse.maven:sampphysics-1829987:9957977"
+    // 26.2
+    implementation "curse.maven:sampphysics-1829987:9957962"
+    // 26.1.2
+    implementation "curse.maven:sampphysics-1829987:9957910"
+}
+```
+
+Then add SampPhysics to the dependencies in your `fabric.mod.json`:
 
 ```json
 "depends": {
