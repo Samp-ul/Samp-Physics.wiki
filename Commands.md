@@ -1,8 +1,49 @@
-# SampPhysics Commands (1.0.0)
+# SampPhysics Commands
+
+**For SampPhysics 1.1.0**
 
 Everything in SampPhysics lives under `/sampphysics`. It doesn't touch or add anything to vanilla commands.
 
-**Permissions:** `/sampphysics`, `/sampphysics status`, and `/sampphysics help` can be run by anyone. Everything else needs operator level 2.
+> **Permissions:** `/sampphysics`, `/sampphysics status` and `/sampphysics help` can be run by anyone. `/sampphysics render` is a setting for your own game, so it works on any server. Everything else needs operator level 2.
+
+## Contents
+
+1. [Quick Reference](#quick-reference)
+2. [Pod Selectors](#pod-selectors)
+3. [Status & Finding Pods](#status--finding-pods)
+4. [Rendering](#rendering)
+5. [Moving, Naming & Managing Pods](#moving-naming--managing-pods)
+6. [Assembling Pods](#assembling-pods)
+7. [Tuning Block Physics In-Game](#tuning-block-physics-in-game)
+8. [Pod Data & Running Commands](#pod-data--running-commands)
+9. [Update Check](#update-check)
+10. [Punch Attributes](#punch-attributes)
+
+---
+
+## Quick Reference
+
+| Command | What it does |
+|---|---|
+| `/sampphysics` / `status` | Version, physics library, pods and links loaded, physics time |
+| `help` | Lists every command and the selector syntax in chat |
+| `render` / `render mesh` / `render game` | Shows render stats, or switches how pods are drawn |
+| `list [<pods>]` | Lists loaded pods, nearest first |
+| `info <pod>` | Everything about one pod |
+| `parked` | Pods waiting in unloaded chunks |
+| `goto <pod>` | Teleports you to a pod |
+| `bring <pod>` | Brings a pod to you |
+| `move <pod> <position>` | Moves a pod |
+| `stop <pods>` | Stops pods dead |
+| `name <pod> [set <name> \| clear]` | Shows, sets or clears a pod's name |
+| `keeploaded <pods> [on \| off]` | Keeps pods loaded with nobody around |
+| `remove <pods> [drop]` | Removes pods |
+| `assemble connected <block> [<most>]` | Turns connected blocks into a pod |
+| `assemble box <from> <to>` | Turns a box of blocks into a pod |
+| `block <block> [set \| reset]` | Shows or changes a block's physics values |
+| `data get\|set\|merge\|remove <pod> ...` | Reads or edits a pod's saved data |
+| `run in\|out\|center <pods> <command>` | Runs a command at a pod |
+| `updates [on \| off]` | The optional update check |
 
 ---
 
@@ -31,78 +72,125 @@ You can narrow a selector down with brackets `[...]`:
 | `sort=` | `nearest` or `furthest` | `@e[sort=nearest,limit=3]` |
 | `limit=` | Max number of pods to pick (whole number above 0) | `@e[limit=1]` |
 
-Each option can only be used once per selector. If a command only accepts a single `<pod>` (like `info` or `goto`), use a single-pod selector like `@n` or `@v`, or add `limit=1`.
+> **Tip:** each option can only be used once per selector. If a command only takes a single `<pod>` (like `info` or `goto`), use a single-pod selector like `@n` or `@v`, or add `limit=1`.
 
 ---
 
 ## Status & Finding Pods
 
 ### `/sampphysics` or `/sampphysics status`
-Shows the SampPhysics version, which native physics library loaded, and how many pods are loaded in your current dimension.
+
+Shows the SampPhysics version, which native physics library loaded, and how many pods are loaded in your current dimension. It also shows how many links are loaded and how long the physics took per tick over the last 5 seconds (average and worst).
 
 ### `/sampphysics help`
-Lists all commands and selector syntax right in chat.
+
+Lists all commands and the selector syntax right in chat.
 
 ### `/sampphysics list [<pods>]`
-Lists loaded pods, nearest first, with their coordinates, distance, and weight.
+
+Lists loaded pods, nearest first, with their coordinates, distance and weight.
+
 ```mcfunction
 /sampphysics list
 /sampphysics list @e[distance=..50,mass=10..]
 ```
 
 ### `/sampphysics info <pod>`
+
 Shows one pod's UUID (click to copy), position, speed, block size, weight, and where its blocks live in zone space.
+
 ```mcfunction
 /sampphysics info @v
 ```
 
 ### `/sampphysics parked`
+
 Lists pods waiting in unloaded chunks, nearest first, with clickable coordinates to teleport there. Super handy when a pod drifts off and goes missing!
+
+---
+
+## Rendering
+
+### `/sampphysics render`
+
+Shows your game's render mode, how many pods were rendered and how many block sides were handed to the game last frame, and the render time per frame over the last 5 seconds.
+
+### `/sampphysics render mesh` and `/sampphysics render game`
+
+Switches how your game draws pods. It's a setting of your own game (saved in `config/sampphysics-client.properties`), so it works on any server.
+
+| Mode | How it draws pods |
+|---|---|
+| `game` (default) | Builds every block of every pod again each frame. |
+| `mesh` | Builds a pod's solid and cutout blocks once, leaves out the sides you can't see, and only builds again when a block or its light changes. Much faster with lots of pods. |
+
+Glass and other see-through blocks, water, chests and signs are drawn the `game` way in both modes.
+
+```mcfunction
+/sampphysics render mesh
+/sampphysics render game
+```
+
+> **Mesh mode is brand new.** If anything looks different from `game` mode, switch back with `/sampphysics render game` please report any issues! If a pod's mesh ever fails, that pod goes back to `game` mode on its own so you don't really have to worry about it bugging our visually.
 
 ---
 
 ## Moving, Naming & Managing Pods
 
 ### `/sampphysics goto <pod>`
+
 Teleports you to a pod.
+
 ```mcfunction
 /sampphysics goto @n
 ```
 
 ### `/sampphysics bring <pod>`
+
 Brings a pod right in front of you.
+
 ```mcfunction
 /sampphysics bring @n
 ```
 
 ### `/sampphysics move <pod> <position>`
+
 Moves a pod to the given coordinates.
+
 ```mcfunction
 /sampphysics move @v ~ ~10 ~
 ```
 
 ### `/sampphysics stop <pods>`
+
 Stops matching pods dead in their tracks.
+
 ```mcfunction
 /sampphysics stop @e[speed=5..]
 ```
 
 ### `/sampphysics name <pod> [set <name> | clear]`
-Shows, sets, or clears a pod's name.
+
+Shows, sets or clears a pod's name.
+
 ```mcfunction
 /sampphysics name @v set "Coaster 1"
 /sampphysics name @v clear
 ```
 
 ### `/sampphysics keeploaded <pods> [on | off]`
-Keeps pods loaded and moving even when nobody is nearby (and remembers across restarts). Use `off` to let them unload normally again.
+
+Keeps pods loaded and moving even when nobody is nearby (and remembers it across restarts). Use `off` to let them unload normally again.
+
 ```mcfunction
 /sampphysics keeploaded @v on
 /sampphysics keeploaded @e off
 ```
 
 ### `/sampphysics remove <pods> [drop]`
+
 Removes matching pods. Add `drop` at the end if you want their blocks to drop as items.
+
 ```mcfunction
 /sampphysics remove @v
 /sampphysics remove @e[distance=..10] drop
@@ -113,14 +201,18 @@ Removes matching pods. Add `drop` at the end if you want their blocks to drop as
 ## Assembling Pods
 
 ### `/sampphysics assemble connected <block> [<most>]`
+
 Turns all connected blocks starting at `<block>` into a pod. Optionally pass `<most>` to cap how many blocks it can grab.
+
 ```mcfunction
 /sampphysics assemble connected ~ ~-1 ~
 /sampphysics assemble connected 10 64 -20 500
 ```
 
 ### `/sampphysics assemble box <from> <to>`
+
 Turns every block inside the box from `<from>` to `<to>` into a pod.
+
 ```mcfunction
 /sampphysics assemble box ~-2 ~ ~-2 ~2 ~3 ~2
 ```
@@ -130,18 +222,19 @@ Turns every block inside the box from `<from>` to `<to>` into a pod.
 ## Tuning Block Physics In-Game
 
 ### `/sampphysics block <block> [set <value> <amount> | reset [<value>]]`
-Shows a block's current physics values, or changes/resets them for this world. Changes save to `sampphysics/block_changes.json` inside your world folder and apply right away.
 
-Available values and limits:
-- `weight`: `0` to `10000`
-- `fill`: `0.01` to `1`
-- `bounce`: `0` to `1`
-- `grip`: `0` to `10`
-- `shatters`: `true` or `false`
-- `floats_as`: floating material ID (set this before setting `float_share`)
-- `float_share`: `0` to `1`
+Shows a block's current physics values, or changes or resets them for this world. Changes save to `sampphysics/block_changes.json` inside your world folder and apply right away.
 
-Examples:
+| Value | What you can set it to |
+|---|---|
+| `weight` | `0` to `10000` |
+| `fill` | `0.01` to `1` |
+| `bounce` | `0` to `1` |
+| `grip` | `0` to `10` |
+| `shatters` | `true` or `false` |
+| `floats_as` | A floating material ID (set this before `float_share`) |
+| `float_share` | `0` to `1` |
+
 ```mcfunction
 /sampphysics block minecraft:oak_planks
 /sampphysics block minecraft:oak_planks set weight 1.5
@@ -155,14 +248,24 @@ Examples:
 ## Pod Data & Running Commands
 
 ### `/sampphysics data get|set|merge|remove <pod> ...`
+
 Reads or edits a pod's extra saved NBT data. `data get` with a path returns the value as the command result, so it works with vanilla `/execute store`.
+
 ```mcfunction
 /sampphysics data get @v
 /sampphysics data merge @v {customFlag:1b}
 ```
 
 ### `/sampphysics run in|out|center <pods> <command>`
-Runs any command inside a pod's zone (`in`), back out in world space (`out`), or at the pod's center (`center`).
+
+Runs any command at a pod:
+
+| Mode | Runs the command |
+|---|---|
+| `in` | Inside the pod's zone |
+| `out` | Back out in world space |
+| `center` | At the pod's center |
+
 ```mcfunction
 /sampphysics run center @v particle minecraft:flame ~ ~1 ~ 0.2 0.2 0.2 0.01 10
 ```
@@ -172,13 +275,18 @@ Runs any command inside a pod's zone (`in`), back out in world space (`out`), or
 ## Update Check
 
 ### `/sampphysics updates [on | off]`
-Shows or changes whether SampPhysics checks GitHub for new versions on startup (off by default!). When running standalone, this only affects your game; on a dedicated server, run `sampphysics updates on` in the console or set `checkForUpdates = true` in `config/sampphysics.properties`.
+
+Shows or changes whether SampPhysics checks GitHub for new versions on startup (off by default!).
+
+- **In your own game:** this only changes your game.
+- **On a dedicated server:** run `sampphysics updates on` in the console, or set `checkForUpdates = true` in `config/sampphysics.properties`.
 
 ---
 
 ## Punch Attributes
 
-How hard players push pods when hitting them is controlled by two vanilla attributes you can change with `/attribute`:
+How hard players push pods when hitting them is controlled by two attributes you can change with the vanilla `/attribute` command:
+
 - `sampphysics:punch_strength`
 - `sampphysics:punch_cooldown`
 
