@@ -41,11 +41,11 @@ repositories {
 
 dependencies {
     // 26.3
-    implementation "curse.maven:sampphysics-1829987:9957977"
+    implementation "curse.maven:sampphysics-1829987:10048843"
     // 26.2
-    implementation "curse.maven:sampphysics-1829987:9957962"
+    implementation "curse.maven:sampphysics-1829987:10048834"
     // 26.1.2
-    implementation "curse.maven:sampphysics-1829987:9957910"
+    implementation "curse.maven:sampphysics-1829987:10048832"
 }
 ```
 
