@@ -1,6 +1,6 @@
 # SampPhysics Modding Guide
 
-**For SampPhysics 1.1.0** · Minecraft 26.1.2, 26.2 & 26.3 · Fabric · Java 25+
+**For SampPhysics 1.2.0** · Minecraft 26.1.2, 26.2 & 26.3 · Fabric · Java 25+
 
 This page covers everything in the public API (`dev.samp.sampphysics.api`) and the data pack system, so you can build your own mods on top of SampPhysics!
 
@@ -41,11 +41,11 @@ repositories {
 
 dependencies {
     // 26.3
-    implementation "curse.maven:sampphysics-1829987:10048843"
+    implementation "curse.maven:sampphysics-1829987:10307279"
     // 26.2
-    implementation "curse.maven:sampphysics-1829987:10048834"
+    implementation "curse.maven:sampphysics-1829987:10307266"
     // 26.1.2
-    implementation "curse.maven:sampphysics-1829987:10048832"
+    implementation "curse.maven:sampphysics-1829987:10307249"
 }
 ```
 
@@ -57,11 +57,11 @@ Then add SampPhysics to the dependencies in your `fabric.mod.json`:
   "minecraft": ">=26.3 <26.4",
   "fabric-api": ">=0.163.0",
   "java": ">=25",
-  "sampphysics": ">=1.1.0"
+  "sampphysics": ">=1.2.0"
 }
 ```
 
-That example is for 26.3. SampPhysics 1.1.0 is also out for 26.1.2 and 26.2 (Fabric, Java 25+), so change the `minecraft` line if you're on one of those.
+That example is for 26.3. SampPhysics 1.2.0 is also out for 26.1.2 and 26.2 (Fabric, Java 25+), so change the `minecraft` line if you're on one of those. If your mod only uses things 1.1.0 already had, `>=1.1.0` still works.
 
 > **Publishing your mod:** you're welcome to write and publish mods that depend on SampPhysics, under any license you like. Just don't copy SampPhysics code or put the SampPhysics jar inside your own jar. Have players download it from its official page instead.
 
@@ -82,6 +82,7 @@ Use `Pods` and `PodWorld` to find pods and go between the two:
 
 ```java
 import dev.samp.sampphysics.api.Pod;
+import dev.samp.sampphysics.api.PodHit;
 import dev.samp.sampphysics.api.PodPose;
 import dev.samp.sampphysics.api.PodWorld;
 import dev.samp.sampphysics.api.Pods;
@@ -91,8 +92,13 @@ import dev.samp.sampphysics.api.ServerPods;
 ServerPods pods = Pods.in(serverLevel);
 ServerPod byId = pods.byId(podUuid);
 
+Pod anywhere = Pods.find(server, podUuid);
+
 Pod atPos = Pods.at(level, blockPos);
 Pod carryingPlayer = Pods.carrying(player);
+List<? extends Pod> inBox = Pods.in(level).within(aabb);
+PodHit hit = Pods.in(level).raycast(from, to);
+PodHit aimed = Pods.aimedAt(player, 5.0);
 
 Vec3 worldPos = PodWorld.toWorld(level, Vec3.atCenterOf(zonePos));
 
@@ -101,9 +107,17 @@ Vec3 inWorld = pose.toWorld(localVec);
 Vec3 inZone = pose.toZone(worldVec);
 ```
 
-`Pods.at(...)` also takes a chunk, an entity or a block entity, if you want to check whether one of those belongs to a pod.
+`Pods.at(...)` also takes a chunk, an entity or a block entity, if you want to check whether one of those belongs to a pod. `Pods.isZoneSpace(level, pos)` tells you if a block position is in zone space at all.
 
 > **Heads up:** `PodWorld.toWorld` takes a `Position` (like `Vec3`), not a `BlockPos`, so wrap block positions like above.
+
+`raycast` and `aimedAt` only look at pod blocks, not the world's own blocks (use `level.clip` for those). A `PodHit` gives you the `pod()`, the world `point()` it hit, the zone `block()`, the `face()`, the `distance()` and the `worldNormal()`.
+
+| Method | What it does |
+|---|---|
+| `pod.poseFor(partialTick)` | The rendered pose on a client pod and the pose now on a server pod, so code on both sides doesn't have to check which it has. |
+| `pose.directionToWorld(direction)` | Turns a zone direction (a `Vec3`) into a world one. |
+| `pod.velocityAtWorldPoint(worldPoint)` | How fast the pod moves at a world point. `pod.velocityAt(point)` takes a zone point. |
 
 ---
 
@@ -126,10 +140,12 @@ You can also make an empty pod at a pose with `Pods.in(serverLevel).create(pose)
 | Method | What it does |
 |---|---|
 | `pod.rename("My Ship")` | Sets the pod's name. |
-| `pod.modData()` / `pod.setModData(tag)` | Store your own `CompoundTag` right inside the pod's save file. |
+| `pod.modData()` / `pod.setModData(tag)` | Store your own `CompoundTag` right inside the pod's save file. `modData()` is `null` until a mod gives the pod data, so check it first. |
 | `pod.kilograms()`, `pod.centreOfMass()`, `pod.inertia()` | Read its mass. |
 | `pod.reweigh(scale)` | Works the mass out again after you change blocks or weights. |
 | `pod.refreshBox()` | Works out the pod's bounding box again. |
+| `pod.exposedArea(direction)` / `pod.exposedAreaWorld(worldDirection)` | Counts the pod's open block faces facing that way, in its own directions or from a world direction. |
+| `pod.thrusterSpots()` | The zone spots of the pod's thrusters. |
 | `pod.setPose(pose)` | Teleports it. |
 | `pod.snapLastPose()` | Skips the smoothing so it doesn't glide there on clients. |
 | `pod.remove()` or `Pods.in(serverLevel).discard(pod)` | Removes it. |
@@ -162,7 +178,12 @@ public static final ForceChannel THRUSTER =
 pod.queuePush(THRUSTER, new Vector3d(0.0, 500.0, 0.0));
 pod.queueTwist(THRUSTER, new Vector3d(0.0, 20.0, 0.0));
 pod.queuePushAt(THRUSTER, zonePoint, new Vector3d(100.0, 0.0, 0.0));
+
+pod.queueWorldPush(THRUSTER, new Vector3d(0.0, 0.0, 50.0));
+pod.queueWorldPushAt(THRUSTER, worldPoint, new Vector3d(0.0, 0.0, 50.0));
 ```
+
+`queuePush` and `queuePushAt` use the pod's own axes. `queueWorldPush` and `queueWorldPushAt` use the world's axes, so you don't have to turn the push yourself. Queue pushes from `PodEvents.beforeStep` so they land in that step.
 
 ### Using the solver directly
 
@@ -181,6 +202,48 @@ solver.moveTo(pod, newPosition, newRotation);
 ```
 
 You can read the world's gravity and air drag with `PodWorld.fallPull()` and `PodWorld.airDrag()`.
+
+### Air & wind
+
+Pods drag against the air, and the air is still unless something moves it. Add your own moving air with an `AirSource`:
+
+```java
+import dev.samp.sampphysics.api.Air;
+
+Air.register(Identifier.fromNamespaceAndPath("mymod", "vent"), (level, x, y, z, into) -> {
+    if (y > 100.0) {
+        into.add(0.0, 3.0, 0.0);
+    }
+});
+```
+
+It's asked for every pod in every physics step, so keep it cheap! Remove it with `Air.remove(id)`. A flat side across the air catches more than a pole along it, and nothing goes faster than the air.
+
+| Method | What it does |
+|---|---|
+| `Air.at(level, point)` | All the air at a world point, wind included. |
+| `Air.windAt(level, point, dest)` | Just the wind there. |
+| `Air.windOn()`, `Air.windStrength()`, `Air.windVaries()` | Read the server's wind settings. |
+| `Air.windFor(seed, gameTime, rainLevel, thunderLevel, dest)` | The world's wind at strength 1, so a client can work it out for visuals. |
+
+The wind is off until a server turns it on with `/sampphysics wind on`. A sleeping pod only wakes up for air of 6 blocks per second or more.
+
+### Thrusters (`PodThruster`)
+
+Implement `PodThruster` on your `Block` or `BlockEntity` to make it push its pod like a jet:
+
+| Method | What it does |
+|---|---|
+| `thrusting(level, pos, state)` | Whether it pushes right now. |
+| `thrustDirection(level, pos, state)` | Which way it pushes, in the pod's own axes. |
+| `thrust(level, pos, state)` | How hard it pushes. |
+| `exhaustSide(level, pos, state)` | The side its air comes out of. A solid pod block right there stops it. |
+
+For a block from another mod, use `Thrusters.register(block, source)` with a `ThrustSource` when your mod starts. A thruster off the centre of mass turns the pod.
+
+### Create fans
+
+With Create installed, encased fans on a pod push the pod, and fans in the world blow pods in their stream. Those world fans push through the `sampphysics:fan` force channel. Without Create none of this loads.
 
 ---
 
@@ -389,14 +452,20 @@ You can hook into what the physics is doing with `PodEvents`:
 | `PodEvents.onLoadGroup(pods -> ...)` | When pods load, so you can add linked pods that should load together |
 | `PodEvents.onCollision((entity, pod) -> ...)` | When an entity hits a pod. Return `true` to skip the collision. |
 | `PodEvents.onShown((player, pod) -> ...)` | When a pod gets sent to a player |
+| `PodEvents.onAir((solver, seconds) -> ...)` | Right before the air is asked, each physics step |
+| `PodEvents.onAdded(...)` | When a pod is ready on the server, with why: `MADE`, `SPLIT_OFF` or `LOADED` |
+| `PodEvents.onRemoved(...)` | When that pod leaves, with why: `UNLOADED` or `DESTROYED` |
+| `PodEvents.onBlockChanged(...)` | When a block in a pod's zone changes. Don't set blocks of the same pod from here! |
 
-To keep track of pods being added, removed or ticked in a level, register a `PodWatcher` with `Pods.in(serverLevel).watch(watcher)`.
+To keep track of pods being added, removed or ticked in a level, register a `PodWatcher` with `Pods.in(serverLevel).watch(watcher)`. For most mods `onAdded`, `onRemoved` and `onBlockChanged` are simpler, since they only run once a pod is complete.
 
 ---
 
 ## 8. Rendering
 
 As of 1.1.0, SampPhysics renders pods itself (blocks, waterlogged fluids, block entities, per-block world and pod lighting, and biome tinting), and it ticks client pods automatically at the end of every client tick. You no longer need to draw pods yourself or call `PodWorld.tickClientPods(level)`.
+
+Since 1.2.0, pods render in `mesh` mode by default, which builds each pod's blocks once instead of every frame. Players can go back with `/sampphysics render game`. Layers, `claim` and `setRendered` work the same in both modes, but in `mesh` mode a pod's solid blocks don't go through `submitMovingBlock`.
 
 If your mod wants to draw extras on a pod, render specific blocks itself, or take over drawing certain pods, use `PodRendering`, `PodLayer` and `PodLight`.
 
@@ -408,183 +477,3 @@ Register a `PodLayer` on the client to draw extra things on each rendered pod. T
 import dev.samp.sampphysics.api.PodRendering;
 
 PodRendering.addLayer((pod, poseStack, collector, partialTick) -> {
-    for (BlockPos zonePos : PodRendering.leftOut(pod)) {
-        int light = PodRendering.light(pod, zonePos);
-    }
-});
-```
-
-### Opting out blocks or whole pods
-
-| Scope | How |
-|---|---|
-| **One block type** | Return `false` from `PodBlock.renderedByEngine(state)` on your `Block` class. SampPhysics skips drawing that block and lists its zone positions in `PodRendering.leftOut(clientPod)` so your `PodLayer` can draw it instead. |
-| **Matching pods** | Call `PodRendering.claim(pod -> ...)` with a predicate to take over rendering for matching pods. |
-| **One pod** | Call `PodRendering.setRendered(clientPod, false)` to toggle engine rendering for it. |
-
-Check whether SampPhysics is rendering a pod with `PodRendering.renderedByEngine(clientPod)`.
-
-### Poses, lighting & tinting
-
-- Call `clientPod.renderedPose(partialTick)` (or `clientPod.renderedPose()`) to get the smoothed `PodPose` for the current frame.
-- Use `pose.matrix(new Matrix4d())` (or `pose.position()`, `pose.rotation()` and `pose.pivot()`) when transforming your own renderer, and read the pod's blocks from `pod.zone().usedBlocks()` and `pod.zone().localBlocks()` (or `pod.zone().chunks()`).
-
-> **Deprecated:** `drawnPose` still works for now, but will be removed in a later version. Use `renderedPose` instead.
-
-**Client only:**
-
-| Method | Gives you |
-|---|---|
-| `PodRendering.light(clientPod, zonePos)` | Packed light |
-| `PodRendering.tint(clientPod, zonePos, resolver)` | Biome tint |
-| `PodRendering.view(clientPod)` | A `BlockAndTintGetter` you can hand to Minecraft's block renderers |
-
-**Client or server (`PodLight`):**
-
-| Method | Gives you |
-|---|---|
-| `PodLight.sky(pod, zonePos)` | Sky light |
-| `PodLight.block(pod, zonePos)` | Block light |
-| `PodLight.worldCell(pod, zonePos)` | The light of the world cell the block sits in |
-| `PodLight.rendered(pod, zonePos)` | The packed light the game's block renderer reads (dark where the pod has a solid block) |
-
-There are a few optional client hooks in `EngineHooks` too: `seatEye`, `breakEffect` and `renderBank`.
-
----
-
-## 9. Data Packs
-
-SampPhysics loads its own defaults first and every other namespace after, so files in your mod's namespace override the defaults automatically.
-
-| Folder | What it's for |
-|---|---|
-| `data/<namespace>/sampphysics/block_values/` | Weight, fill, bounce, grip and more per block |
-| `data/<namespace>/sampphysics/materials/` | Shared materials blocks can be made of |
-| `data/<namespace>/sampphysics/floating/` | What makes blocks float |
-| `data/<namespace>/sampphysics/hit_reactions/` | What blocks do when a pod hits them |
-
-### Block values (`data/<namespace>/sampphysics/block_values/*.json`)
-
-```json
-{
-  "stage": 2,
-  "groups": [
-    {
-      "blocks": ["mymod:heavy_crate", "#mymod:metal_blocks"],
-      "weight": 4.0,
-      "fill": 1.0,
-      "bounce": 0.1,
-      "grip": 0.8,
-      "shatters": false,
-      "halves": true
-    },
-    {
-      "blocks": ["mymod:my_piston"],
-      "only": { "extended": "true" },
-      "weight": 0.5
-    }
-  ]
-}
-```
-
-| Key | What it does |
-|---|---|
-| `stage` | Sets the order block value files load in. Lower goes first. |
-| `only` | Matches specific block state properties. |
-| `halves` | `true` halves the weight for partial shapes like slabs. |
-
-### Materials (`data/<namespace>/sampphysics/materials/*.json`)
-
-Set up materials once, then give blocks a material and how much of the block space they fill:
-
-```json
-{
-  "materials": {
-    "wood": { "weight": 0.5 },
-    "metal": { "weight": 4.0 },
-    "belt": { "weight": 0.5, "grip": 1.65 }
-  },
-  "blocks": {
-    "mymod:steel_frame": { "of": "metal", "fills": 0.5 },
-    "mymod:wooden_seat": { "of": "wood", "fills": 0.375 }
-  }
-}
-```
-
-### Floating (`data/<namespace>/sampphysics/floating/*.json`)
-
-The data pack version of `addFloatingMaterial` and `setFloatsAs`:
-
-```json
-{
-  "blocks": {
-    "mymod:balloon": 0.33
-  },
-  "fades_with_height": true,
-  "air": {
-    "moving": { "along_pull": 0.5, "across_pull": 0.5 }
-  }
-}
-```
-
-| Key | What it does |
-|---|---|
-| `blocks` | Maps each block ID to its float share (`0` to `1`). |
-| `fades_with_height` | Makes lift taper off higher up. |
-| `air` | Controls drag while moving (`along_pull` and `across_pull`). |
-
-### Hit reactions (`data/<namespace>/sampphysics/hit_reactions/*.json`)
-
-```json
-{
-  "rules": [
-    {
-      "kind": "mymod:pop",
-      "blocks": ["mymod:fragile_crate"],
-      "strength": 3.0,
-      "min_speed": 2.0,
-      "struck": "ground"
-    }
-  ]
-}
-```
-
-| Key | What it does |
-|---|---|
-| `struck` | `ground`, `pod` or `any`, same as `HitReactions.Place`. |
-| `fragile` | Use `"fragile": true` instead of a `blocks` list to target SampPhysics's built-in fragile blocks (leaves, melons, ice and so on). |
-| `unless` | Skips block states with certain properties, the opposite of `only`. The built-in break rule uses `"unless": { "persistent": "true" }` so leaves players placed don't break. |
-
-Changes apply right away after `/reload`.
-
-The built-in reaction kinds are `sampphysics:break`, `sampphysics:ring`, `sampphysics:light`, `sampphysics:note`, `sampphysics:chime`, `sampphysics:pulse` and `sampphysics:spill`.
-
-### Tags
-
-**Block tags:**
-
-| Tag file | For |
-|---|---|
-| `data/<namespace>/tags/block/springy.json` | Bouncy blocks, like slime blocks |
-| `data/<namespace>/tags/block/moves_quietly.json` | Blocks that don't make noise when they move onto or off a pod |
-
-**Entity type tags:**
-
-| Tag file | For |
-|---|---|
-| `data/<namespace>/tags/entity_type/stays_in_pod.json` | Entities that stay attached inside a pod's zone |
-| `data/<namespace>/tags/entity_type/removed_with_pod.json` | Entities that get removed along with their pod |
-| `data/<namespace>/tags/entity_type/removed_off_pod.json` | Entities that get removed when they leave a pod |
-
----
-
-## 10. Extras
-
-| Tool | What it does |
-|---|---|
-| **Update checker** (`UpdateChecker`) | Your mod can use the same opt-in update checker SampPhysics uses. Start it with `UpdateChecker.start(modId, displayName, feedUrl, commandWord, settingsFileName, logger)` and add its on/off command with `UpdateChecker.updatesCommand(commandWord)`. |
-| **Config files** (`SettingsFile`) | Build `.properties` config files with comments and limits using `new SettingsFile.Builder()`. |
-
----
-
-If something's missing from the API or you find a bug, please open an issue on [GitHub](https://github.com/Samp-ul/Samp-Physics/issues)! :D
