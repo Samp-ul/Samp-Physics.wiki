@@ -1,6 +1,6 @@
 # SampPhysics Commands
 
-**For SampPhysics 1.1.0**
+**For SampPhysics 1.2.0**
 
 Everything in SampPhysics lives under `/sampphysics`. It doesn't touch or add anything to vanilla commands.
 
@@ -38,7 +38,10 @@ Everything in SampPhysics lives under `/sampphysics`. It doesn't touch or add an
 | `name <pod> [set <name> \| clear]` | Shows, sets or clears a pod's name |
 | `keeploaded <pods> [on \| off]` | Keeps pods loaded with nobody around |
 | `remove <pods> [drop]` | Removes pods |
-| `assemble connected <block> [<most>]` | Turns connected blocks into a pod |
+| `wind [on \| off \| strength <n> \| ...]` | Shows or changes the wind |
+| `fans [strength <n>]` | How hard Create's fans push pods |
+| `test fan\|thrust [confirm]` | Builds a fan test scene (needs Create) |
+| `assemble connected [<block> [<most>]]` | Turns connected blocks into a pod |
 | `assemble box <from> <to>` | Turns a box of blocks into a pod |
 | `block <block> [set \| reset]` | Shows or changes a block's physics values |
 | `data get\|set\|merge\|remove <pod> ...` | Reads or edits a pod's saved data |
@@ -97,7 +100,7 @@ Lists loaded pods, nearest first, with their coordinates, distance and weight.
 
 ### `/sampphysics info <pod>`
 
-Shows one pod's UUID (click to copy), position, speed, block size, weight, and where its blocks live in zone space.
+Shows one pod's UUID (click to copy), position, speed, block size, weight, and where its blocks live in zone space. It also shows its thrusters, its open faces on each side and the air at its center of mass.
 
 ```mcfunction
 /sampphysics info @v
@@ -117,12 +120,12 @@ Shows your game's render mode, how many pods were rendered and how many block si
 
 ### `/sampphysics render mesh` and `/sampphysics render game`
 
-Switches how your game draws pods. It's a setting of your own game (saved in `config/sampphysics-client.properties`), so it works on any server.
+Switches how your game draws pods. It's a setting of your own game (saved in `config/sampphysics-client.properties`), so it works on any server. A mode you pick stays picked.
 
 | Mode | How it draws pods |
 |---|---|
-| `game` (default) | Builds every block of every pod again each frame. |
-| `mesh` | Builds a pod's solid and cutout blocks once, leaves out the sides you can't see, and only builds again when a block or its light changes. Much faster with lots of pods. |
+| `mesh` (default) | Builds a pod's solid and cutout blocks once, leaves out the sides you can't see, and only builds again when a block or its light changes. Much faster with lots of pods. |
+| `game` | Builds every block of every pod again each frame. |
 
 Glass and other see-through blocks, water, chests and signs are drawn the `game` way in both modes.
 
@@ -131,7 +134,7 @@ Glass and other see-through blocks, water, chests and signs are drawn the `game`
 /sampphysics render game
 ```
 
-> **Mesh mode is brand new.** If anything looks different from `game` mode, switch back with `/sampphysics render game` please report any issues! If a pod's mesh ever fails, that pod goes back to `game` mode on its own so you don't really have to worry about it bugging our visually.
+> **Mesh mode is the default now.** If anything looks different from `game` mode, switch back with `/sampphysics render game` please report any issues! It hasn't been tried with Sodium or shader packs yet. If a pod's mesh ever fails, that pod goes back to `game` mode on its own so you don't really have to worry about it bugging our visually.
 
 ---
 
@@ -196,18 +199,56 @@ Removes matching pods. Add `drop` at the end if you want their blocks to drop as
 /sampphysics remove @e[distance=..10] drop
 ```
 
+### `/sampphysics wind [on | off | strength <n> | variation on|off | direction <degrees>|world]`
+
+Wind that blows pods around outside. It's off until you turn it on, and saves in `config/sampphysics-server.properties`. On its own, `/sampphysics wind` shows the settings and how fast and which way it's blowing where you stand.
+
+| Option | What it does |
+|---|---|
+| `on` / `off` | Turns the wind on or off |
+| `strength <n>` | `0` to `20`. `1` is about 1.5 blocks per second |
+| `variation on` / `off` | `on` (default) lets it turn through the day, gust, and blow harder up high and in rain and thunder. `off` makes it a steady breeze |
+| `direction <degrees>` | The way it mostly blows (`0` north, `90` east). `direction world` goes back to the world's own way |
+
+It only blows where there's open sky above, so pods under a roof don't feel it.
+
+```mcfunction
+/sampphysics wind on
+/sampphysics wind strength 3
+/sampphysics wind direction 90
+```
+
+### `/sampphysics fans [strength <n>]`
+
+Needs Create. Shows or sets how hard Create's encased fans push pods, both fans on pods and fans in the world. `1` is normal, `0` turns it off and `10` is the most. Saves in `config/sampphysics-server.properties`.
+
+```mcfunction
+/sampphysics fans strength 0.5
+```
+
+### `/sampphysics test fan|thrust [confirm]`
+
+Needs Create. Builds a test scene in front of you on packed ice: `fan` makes a raft blown by a fan, and `thrust` makes a raft with two fans of its own. It clears a strip 5 wide and 4 high, which can't be undone, so if anything's in the way it tells you how many blocks and waits until you add `confirm`.
+
+```mcfunction
+/sampphysics test thrust
+```
+
 ---
 
 ## Assembling Pods
 
-### `/sampphysics assemble connected <block> [<most>]`
+### `/sampphysics assemble connected [<block> [<most>]]`
 
-Turns all connected blocks starting at `<block>` into a pod. Optionally pass `<most>` to cap how many blocks it can grab.
+Turns all connected blocks starting at `<block>` into a pod. Leave `<block>` out to use the block you're looking at (up to 16 blocks away). The ground stays behind (dirt, grass, sand, stone, plants, water and so on), so a build standing on the ground comes up on its own. Optionally pass `<most>` to cap how many blocks it can grab (4096 by default).
 
 ```mcfunction
+/sampphysics assemble connected
 /sampphysics assemble connected ~ ~-1 ~
 /sampphysics assemble connected 10 64 -20 500
 ```
+
+If your build is made of ground blocks like plain stone, use `assemble box` instead. Data packs can change what counts as ground with the `sampphysics:ground` block tag.
 
 ### `/sampphysics assemble box <from> <to>`
 
